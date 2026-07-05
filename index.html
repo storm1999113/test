@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartStock - 家庭内在庫・買い物リスト管理</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+    /* CSS Variables & Reset */
+    :root {
+      --font-family: 'Outfit', 'Noto Sans JP', sans-serif;
+      
+      /* Colors */
+      --bg-primary: #f8fafc;
+      --bg-card: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent: #4f46e5; /* Indigo */
+      --accent-hover: #4338ca;
+      
+      /* Status Colors (Tailored per User request) */
+      /* 「あり」：青緑色 (Teal) */
+      --status-in-stock-bg: #ccfbf1;
+      --status-in-stock-text: #0d9488;
+      --status-in-stock-border: #99f6e4;
+      
+      /* 「残りわずか」：山吹色 (Yamabuki / Golden Yellow) */
+      --status-low-bg: #fef3c7;
+      --status-low-text: #b45309;
+      --status-low-border: #fde68a;
+      
+      /* 「なし」：ローズ・レッド (Rose) */
+      --status-out-bg: #ffe4e6;
+      --status-out-text: #e11d48;
+      --status-out-border: #fecdd3;
+
+      /* UI Tokens */
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 20px;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.03);
+      --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding-bottom: 90px; /* Space for mobile nav */
+    }
+
+    /* Layout Wrapper */
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px 16px;
+    }
+
+    /* Header */
+    header {
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text-main);
+    }
+
+    .brand p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .summary-badge {
+      background-color: var(--status-out-bg);
+      color: var(--status-out-text);
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-lg);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Tab Navigation */
+    .tab-bar {
+      display: flex;
+      background-color: var(--bg-card);
+      padding: 6px;
+      border-radius: var(--radius-lg);
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid rgba(0, 0, 0, 0.02);
+    }
+
+    .tab-btn {
+      flex: 1;
+      border: none;
+      background: none;
+      padding: 12px 8px;
+      font-family: var(--font-family);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-radius: calc(var(--radius-lg) - 4px);
+      transition: var(--transition);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tab-btn.active {
+      background-color: var(--text-main);
+      color: var(--bg-card);
+      box-shadow: var(--shadow-md);
+    }
+
+    .tab-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Views */
+    .view-content {
+      display: none;
+    }
+
+    .view-content.active {
+      display: block;
+      animation: fadeIn 0.3s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid rgba(0, 0, 0, 0.02);
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+
+    /* Typography & Meta elements inside Cards */
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      margin-bottom: 8px;
+      gap: 12px;
+    }
+
+    .item-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .badge-category {
+      background-color: #f1f5f9;
+      color: #475569;
+    }
+
+    .badge-shop {
+      background-color: #f0fdf4;
+      color: #166534;
+      border: 1px solid #dcfce7;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    /* Status Badges with Custom Colors */
+    .badge-status {
+      border: 1px solid transparent;
+    }
+
+    .badge-status.status-in-stock {
+      background-color: var(--status-in-stock-bg);
+      color: var(--status-in-stock-text);
+      border-color: var(--status-in-stock-border);
+    }
+
+    .badge-status.status-low {
+      background-color: var(--status-low-bg);
+      color: var(--status-low-text);
+      border-color: var(--status-low-border);
+    }
+
+    .badge-status.status-out {
+      background-color: var(--status-out-bg);
+      color: var(--status-out-text);
+      border-color: var(--status-out-border);
+    }
+
+    /* Restock Button / Action Buttons */
+    .btn {
+      font-family: var(--font-family);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: none;
+      cursor: pointer;
+      transition: var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      background-color: var(--text-main);
+      color: var(--bg-card);
+    }
+
+    .btn-primary:hover {
+      background-color: #334155;
+    }
+
+    .btn-restock {
+      background-color: var(--status-in-stock-bg);
+      color: var(--status-in-stock-text);
+      width: 100%;
+      border: 1px solid var(--status-in-stock-border);
+    }
+
+    .btn-restock:hover {
+      background-color: var(--status-in-stock-text);
+      color: var(--bg-card);
+    }
+
+    .btn-danger {
+      background-color: var(--status-out-bg);
+      color: var(--status-out-text);
+    }
+
+    .btn-danger:hover {
+      background-color: var(--status-out-text);
+      color: var(--bg-card);
+    }
+
+    /* Forms & Inputs */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid #cbd5e1;
+      font-family: var(--font-family);
+      font-size: 14px;
+      transition: var(--transition);
+      background-color: #ffffff;
+      color: var(--text-main);
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    }
+
+    /* Modal / Popup for Add Item */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: flex-end;
+      z-index: 1000;
+      animation: fadeInBackdrop 0.2s ease-out;
+    }
+
+    @keyframes fadeInBackdrop {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-content {
+      background-color: var(--bg-card);
+      width: 100%;
+      max-width: 600px;
+      border-top-left-radius: var(--radius-lg);
+      border-top-right-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-lg);
+      animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .modal-header h3 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .btn-close {
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+
+    /* Grid for Action Buttons in Card */
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 12px;
+    }
+
+    /* Inline Select for status switching in List */
+    .status-select-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+
+    .status-select {
+      appearance: none;
+      -webkit-appearance: none;
+      font-family: var(--font-family);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 24px 4px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: var(--transition);
+    }
+
+    .status-select-wrapper::after {
+      content: '▾';
+      font-size: 10px;
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+
+    /* Search and Filter Panel */
+    .filter-panel {
+      background-color: var(--bg-card);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .search-input-wrapper {
+      position: relative;
+    }
+
+    .search-input-wrapper svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      width: 16px;
+      height: 16px;
+    }
+
+    .search-input {
+      padding-left: 36px;
+    }
+
+    .filter-selects {
+      display: flex;
+      gap: 8px;
+    }
+
+    .filter-selects select {
+      flex: 1;
+      font-size: 12px;
+      padding: 8px;
+    }
+
+    /* Empty states */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state svg {
+      width: 48px;
+      height: 48px;
+      margin-bottom: 12px;
+      stroke-width: 1.5;
+    }
+
+    .empty-state p {
+      font-size: 14px;
+    }
+
+    /* Float button for Mobile Add Action */
+    .fab {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background-color: var(--text-main);
+      color: var(--bg-card);
+      border: none;
+      box-shadow: var(--shadow-lg);
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: var(--transition);
+      z-index: 99;
+    }
+
+    .fab:hover {
+      transform: scale(1.05) rotate(90deg);
+      background-color: var(--accent);
+    }
+
+    .fab svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    /* Category list page components */
+    .category-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-card);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      margin-bottom: 8px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid rgba(0, 0, 0, 0.02);
+    }
+
+    .category-name {
+      font-weight: 600;
+    }
+
+    .category-count {
+      font-size: 11px;
+      color: var(--text-muted);
+      background-color: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 8px;
+    }
+
+    /* Desktop View enhancements */
+    @media (min-width: 601px) {
+      .modal-backdrop {
+        align-items: center;
+      }
+      .modal-content {
+        border-radius: var(--radius-lg);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <h1>SmartStock</h1>
+        <p>家庭内在庫 & 買い物リスト</p>
+      </div>
+      <div class="summary-badge" id="header-badge">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:16px;height:16px;">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+        </svg>
+        <span>買い物リスト: <strong id="shopping-count">0</strong>件</span>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('shopping-list')">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+        </svg>
+        買い物リスト
+      </button>
+      <button class="tab-btn" onclick="switchTab('inventory-list')">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+        </svg>
+        在庫一覧
+      </button>
+      <button class="tab-btn" onclick="switchTab('category-manage')">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" />
+        </svg>
+        カテゴリ管理
+      </button>
+    </div>
+
+    <!-- View 1: Shopping List -->
+    <div id="shopping-list-view" class="view-content active">
+      <div id="shopping-cards-container">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+
+    <!-- View 2: Inventory List -->
+    <div id="inventory-list-view" class="view-content">
+      <!-- Search & Filters -->
+      <div class="filter-panel">
+        <div class="search-input-wrapper">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input type="text" id="search-query" class="form-control search-input" placeholder="アイテム名で検索..." oninput="renderInventory()">
+        </div>
+        <div class="filter-selects">
+          <select id="filter-category" class="form-control" onchange="renderInventory()">
+            <option value="">すべてのカテゴリ</option>
+          </select>
+          <select id="filter-status" class="form-control" onchange="renderInventory()">
+            <option value="">すべてのステータス</option>
+            <option value="あり">あり</option>
+            <option value="残りわずか">残りわずか</option>
+            <option value="なし">なし</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="inventory-cards-container">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+
+    <!-- View 3: Category Management -->
+    <div id="category-manage-view" class="view-content">
+      <!-- Add Category Form -->
+      <div class="card">
+        <h3 style="font-size:15px; font-weight:700; margin-bottom:12px;">新規カテゴリ追加</h3>
+        <form onsubmit="addCategory(event)">
+          <div class="form-group" style="margin-bottom: 8px;">
+            <input type="text" id="new-category-name" class="form-control" placeholder="カテゴリ名を入力（例：冷凍食品）" required>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">カテゴリを追加</button>
+        </form>
+      </div>
+
+      <div id="categories-container">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Add Item Button for Inventory -->
+  <button class="fab" id="fab-add" onclick="openAddItemModal()">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+    </svg>
+  </button>
+
+  <!-- Add/Edit Item Modal -->
+  <div class="modal-backdrop" id="item-modal" onclick="closeItemModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="modal-title">新規アイテム登録</h3>
+        <button class="btn-close" onclick="closeItemModal(null)">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width: 24px; height: 24px;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form onsubmit="saveItem(event)">
+        <input type="hidden" id="item-id">
+        <div class="form-group">
+          <label for="item-name">アイテム名</label>
+          <input type="text" id="item-name" class="form-control" placeholder="牛乳、トイレットペーパーなど" required>
+        </div>
+        <div class="form-group">
+          <label for="item-category">カテゴリ</label>
+          <select id="item-category" class="form-control" required>
+            <!-- Rendered by JS -->
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="item-status">ステータス</label>
+          <select id="item-status" class="form-control" required>
+            <option value="あり">あり</option>
+            <option value="残りわずか">残りわずか</option>
+            <option value="なし">なし</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="item-shop">購入先 (ショップ)</label>
+          <input type="text" id="item-shop" class="form-control" placeholder="スーパーA、ドラッグストアB、オンラインストアなど">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 12px; padding: 12px;">保存する</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- JavaScript Application Logic -->
+  <script>
+    // State management
+    let categories = [];
+    let items = [];
+
+    const STORAGE_CATEGORIES_KEY = 'smartstock_categories';
+    const STORAGE_ITEMS_KEY = 'smartstock_items';
+
+    // Sample data to initialize application on first load
+    const sampleCategories = [
+      { id: 'cat-1', name: '食材' },
+      { id: 'cat-2', name: '日用品' },
+      { id: 'cat-3', name: '事務用品' }
+    ];
+
+    const sampleItems = [
+      { id: 'item-1', name: '牛乳', categoryId: 'cat-1', status: '残りわずか', shop: 'スーパーA' },
+      { id: 'item-2', name: 'トイレットペーパー', categoryId: 'cat-2', status: 'なし', shop: 'ドラッグストアB' },
+      { id: 'item-3', name: 'コピー用紙', categoryId: 'cat-3', status: 'あり', shop: 'ネット通販' },
+      { id: 'item-4', name: '卵 (10個パック)', categoryId: 'cat-1', status: 'あり', shop: 'スーパーA' },
+      { id: 'item-5', name: '食器用洗剤', categoryId: 'cat-2', status: '残りわずか', shop: 'ドラッグストアB' }
+    ];
+
+    // Initialize Database
+    function initDatabase() {
+      const storedCategories = localStorage.getItem(STORAGE_CATEGORIES_KEY);
+      const storedItems = localStorage.getItem(STORAGE_ITEMS_KEY);
+
+      if (!storedCategories || JSON.parse(storedCategories).length === 0) {
+        categories = sampleCategories;
+        localStorage.setItem(STORAGE_CATEGORIES_KEY, JSON.stringify(categories));
+      } else {
+        categories = JSON.parse(storedCategories);
+      }
+
+      if (!storedItems) {
+        items = sampleItems;
+        localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(items));
+      } else {
+        items = JSON.parse(storedItems);
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_CATEGORIES_KEY, JSON.stringify(categories));
+      localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(items));
+      updateGlobalStatus();
+    }
+
+    // Tab Navigation switching logic
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.view-content').forEach(view => view.classList.remove('active'));
+
+      // Find the clicked tab button and highlight it
+      const index = tabId === 'shopping-list' ? 0 : tabId === 'inventory-list' ? 1 : 2;
+      document.querySelectorAll('.tab-btn')[index].classList.add('active');
+
+      const view = document.getElementById(`${tabId}-view`);
+      if (view) {
+        view.classList.add('active');
+      }
+
+      // Hide or show Floating Action Button
+      const fab = document.getElementById('fab-add');
+      if (tabId === 'inventory-list') {
+        fab.style.display = 'flex';
+      } else {
+        fab.style.display = 'none';
+      }
+
+      // Re-render the view
+      if (tabId === 'shopping-list') {
+        renderShoppingList();
+      } else if (tabId === 'inventory-list') {
+        populateFilters();
+        renderInventory();
+      } else if (tabId === 'category-manage') {
+        renderCategories();
+      }
+    }
+
+    // Global Stats update (header count)
+    function updateGlobalStatus() {
+      const shoppingListItems = items.filter(item => item.status === 'なし' || item.status === '残りわずか');
+      document.getElementById('shopping-count').textContent = shoppingListItems.length;
+
+      const headerBadge = document.getElementById('header-badge');
+      if (shoppingListItems.length > 0) {
+        headerBadge.style.backgroundColor = 'var(--status-out-bg)';
+        headerBadge.style.color = 'var(--status-out-text)';
+      } else {
+        headerBadge.style.backgroundColor = 'var(--status-in-stock-bg)';
+        headerBadge.style.color = 'var(--status-in-stock-text)';
+      }
+    }
+
+    // Helper functions for statuses
+    function getStatusClass(status) {
+      if (status === 'あり') return 'status-in-stock';
+      if (status === '残りわずか') return 'status-low';
+      return 'status-out';
+    }
+
+    function getStatusSelectStyle(status) {
+      if (status === 'あり') return 'background-color: var(--status-in-stock-bg); color: var(--status-in-stock-text); border-color: var(--status-in-stock-border);';
+      if (status === '残りわずか') return 'background-color: var(--status-low-bg); color: var(--status-low-text); border-color: var(--status-low-border);';
+      return 'background-color: var(--status-out-bg); color: var(--status-out-text); border-color: var(--status-out-border);';
+    }
+
+    // RENDER: Shopping List View
+    function renderShoppingList() {
+      const container = document.getElementById('shopping-cards-container');
+      const shoppingListItems = items.filter(item => item.status === 'なし' || item.status === '残りわずか');
+
+      if (shoppingListItems.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <p>買い物が必要なアイテムはありません！</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = shoppingListItems.map(item => {
+        const category = categories.find(c => c.id === item.categoryId);
+        const categoryName = category ? category.name : '未分類';
+        const shopText = item.shop ? item.shop : '指定なし';
+
+        return `
+          <div class="card">
+            <div class="card-header">
+              <div class="item-name">${escapeHTML(item.name)}</div>
+              <span class="badge badge-status ${getStatusClass(item.status)}">${item.status}</span>
+            </div>
+            <div class="item-meta">
+              <span class="badge badge-category">${escapeHTML(categoryName)}</span>
+              <span class="badge badge-shop">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:10px;height:10px;">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72M6.75 18h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .414.336.75.75.75z" />
+                </svg>
+                ${escapeHTML(shopText)}
+              </span>
+            </div>
+            <button class="btn btn-restock" onclick="restockItem('${item.id}')">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" style="width:14px;height:14px;">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+              </svg>
+              補充完了（「あり」にする）
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Action: Fast restock in shopping list view
+    function restockItem(id) {
+      const idx = items.findIndex(item => item.id === id);
+      if (idx !== -1) {
+        items[idx].status = 'あり';
+        saveData();
+        renderShoppingList();
+      }
+    }
+
+    // RENDER: Inventory List View
+    function renderInventory() {
+      const container = document.getElementById('inventory-cards-container');
+      const searchQuery = document.getElementById('search-query').value.toLowerCase();
+      const filterCategory = document.getElementById('filter-category').value;
+      const filterStatus = document.getElementById('filter-status').value;
+
+      // Filter logic
+      const filtered = items.filter(item => {
+        const matchesSearch = item.name.toLowerCase().includes(searchQuery);
+        const matchesCategory = filterCategory === '' || item.categoryId === filterCategory;
+        const matchesStatus = filterStatus === '' || item.status === filterStatus;
+        return matchesSearch && matchesCategory && matchesStatus;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+            <p>一致する在庫アイテムが見つかりませんでした。</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const category = categories.find(c => c.id === item.categoryId);
+        const categoryName = category ? category.name : '未分類';
+        const shopText = item.shop ? item.shop : '指定なし';
+
+        return `
+          <div class="card">
+            <div class="card-header">
+              <div class="item-name">${escapeHTML(item.name)}</div>
+              <div class="status-select-wrapper">
+                <select 
+                  class="status-select" 
+                  style="${getStatusSelectStyle(item.status)}" 
+                  onchange="updateItemStatus('${item.id}', this.value)"
+                >
+                  <option value="あり" ${item.status === 'あり' ? 'selected' : ''}>あり</option>
+                  <option value="残りわずか" ${item.status === '残りわずか' ? 'selected' : ''}>残りわずか</option>
+                  <option value="なし" ${item.status === 'なし' ? 'selected' : ''}>なし</option>
+                </select>
+              </div>
+            </div>
+            <div class="item-meta">
+              <span class="badge badge-category">${escapeHTML(categoryName)}</span>
+              <span class="badge badge-shop">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:10px;height:10px;">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72M6.75 18h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .414.336.75.75.75z" />
+                </svg>
+                ${escapeHTML(shopText)}
+              </span>
+            </div>
+            <div class="card-actions">
+              <button class="btn" style="flex:1; background-color:#f1f5f9; color:#334155;" onclick="editItem('${item.id}')">
+                編集
+              </button>
+              <button class="btn btn-danger" style="padding: 8px 12px;" onclick="deleteItem('${item.id}')">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" style="width:14px;height:14px;">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Populate Category selectors/filters
+    function populateFilters() {
+      const filterCat = document.getElementById('filter-category');
+      const val = filterCat.value;
+      
+      filterCat.innerHTML = '<option value="">すべてのカテゴリ</option>' + 
+        categories.map(c => `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
+      
+      filterCat.value = val;
+    }
+
+    // Action: Update status directly from select
+    function updateItemStatus(id, newStatus) {
+      const idx = items.findIndex(item => item.id === id);
+      if (idx !== -1) {
+        items[idx].status = newStatus;
+        saveData();
+        renderInventory();
+      }
+    }
+
+    // RENDER: Category Management View
+    function renderCategories() {
+      const container = document.getElementById('categories-container');
+      
+      if (categories.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <p>登録されているカテゴリはありません。</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = categories.map(cat => {
+        const count = items.filter(item => item.categoryId === cat.id).length;
+        return `
+          <div class="category-list-item">
+            <div>
+              <span class="category-name">${escapeHTML(cat.name)}</span>
+              <span class="category-count">${count}件のアイテム</span>
+            </div>
+            <button class="btn btn-danger" style="padding: 6px 10px;" onclick="deleteCategory('${cat.id}')">
+              削除
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Action: Add Category
+    function addCategory(event) {
+      event.preventDefault();
+      const input = document.getElementById('new-category-name');
+      const name = input.value.trim();
+
+      if (!name) return;
+
+      const newCat = {
+        id: 'cat-' + Date.now(),
+        name: name
+      };
+
+      categories.push(newCat);
+      saveData();
+      input.value = '';
+      renderCategories();
+    }
+
+    // Action: Delete Category
+    function deleteCategory(id) {
+      const itemCount = items.filter(item => item.categoryId === id).length;
+      if (itemCount > 0) {
+        if (!confirm(`このカテゴリには ${itemCount} 件のアイテムが登録されています。本当に削除しますか？\n（削除されたカテゴリのアイテムは「未分類」に設定されます）`)) {
+          return;
+        }
+        // Change category of orphaned items to empty
+        items = items.map(item => {
+          if (item.categoryId === id) {
+            return { ...item, categoryId: '' };
+          }
+          return item;
+        });
+      } else {
+        if (!confirm('本当にこのカテゴリを削除しますか？')) {
+          return;
+        }
+      }
+
+      categories = categories.filter(c => c.id !== id);
+      saveData();
+      renderCategories();
+    }
+
+    // Item Dialog: Create or Edit
+    function openAddItemModal() {
+      document.getElementById('modal-title').textContent = '新規アイテム登録';
+      document.getElementById('item-id').value = '';
+      document.getElementById('item-name').value = '';
+      document.getElementById('item-status').value = 'あり';
+      document.getElementById('item-shop').value = '';
+
+      // Populate Categories select inside modal
+      const select = document.getElementById('item-category');
+      select.innerHTML = categories.map(c => `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
+
+      document.getElementById('item-modal').style.display = 'flex';
+    }
+
+    function editItem(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+
+      document.getElementById('modal-title').textContent = 'アイテムの編集';
+      document.getElementById('item-id').value = item.id;
+      document.getElementById('item-name').value = item.name;
+      
+      const select = document.getElementById('item-category');
+      select.innerHTML = categories.map(c => `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
+      select.value = item.categoryId;
+
+      document.getElementById('item-status').value = item.status;
+      document.getElementById('item-shop').value = item.shop || '';
+
+      document.getElementById('item-modal').style.display = 'flex';
+    }
+
+    function closeItemModal(event) {
+      document.getElementById('item-modal').style.display = 'none';
+    }
+
+    // Save Item (Create or Edit submission)
+    function saveItem(event) {
+      event.preventDefault();
+
+      const id = document.getElementById('item-id').value;
+      const name = document.getElementById('item-name').value.trim();
+      const categoryId = document.getElementById('item-category').value;
+      const status = document.getElementById('item-status').value;
+      const shop = document.getElementById('item-shop').value.trim();
+
+      if (!name) return;
+
+      if (id) {
+        // Edit mode
+        const idx = items.findIndex(item => item.id === id);
+        if (idx !== -1) {
+          items[idx] = { ...items[idx], name, categoryId, status, shop };
+        }
+      } else {
+        // Create mode
+        const newItem = {
+          id: 'item-' + Date.now(),
+          name,
+          categoryId,
+          status,
+          shop
+        };
+        items.push(newItem);
+      }
+
+      saveData();
+      closeItemModal(null);
+      renderInventory();
+    }
+
+    // Delete Item
+    function deleteItem(id) {
+      if (confirm('本当にこのアイテムを削除しますか？')) {
+        items = items.filter(item => item.id !== id);
+        saveData();
+        renderInventory();
+      }
+    }
+
+    // Utility: Safe HTML Escape
+    function escapeHTML(str) {
+      if (!str) return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      initDatabase();
+      updateGlobalStatus();
+      renderShoppingList();
+    });
+  </script>
+</body>
+</html>
